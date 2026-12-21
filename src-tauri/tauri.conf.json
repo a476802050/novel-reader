@@ -69,8 +69,25 @@
               ]
             },
             {
+              "identifier": "fs:allow-read-file",
+              "allow": [
+                {"path": "**"},
+                {"path": "$APPDATA/**"},
+                {"path": "$APPDATA/com.mrl.novel-reader/**"}
+              ]
+            },
+            {
               "identifier": "fs:allow-write-text-file",
               "allow": [
+                {"path": "**"},
+                {"path": "$APPDATA/**"},
+                {"path": "$APPDATA/com.mrl.novel-reader/**"}
+              ]
+            },
+            {
+              "identifier": "fs:allow-write-file",
+              "allow": [
+                {"path": "**"},
                 {"path": "$APPDATA/**"},
                 {"path": "$APPDATA/com.mrl.novel-reader/**"}
               ]
@@ -78,6 +95,7 @@
             {
               "identifier": "fs:allow-exists",
               "allow": [
+                {"path": "**"},
                 {"path": "$APPDATA/**"},
                 {"path": "$APPDATA/com.mrl.novel-reader/**"}
               ]
@@ -85,6 +103,7 @@
             {
               "identifier": "fs:allow-mkdir",
               "allow": [
+                {"path": "**"},
                 {"path": "$APPDATA/**"},
                 {"path": "$APPDATA/com.mrl.novel-reader/**"}
               ]
@@ -92,12 +111,14 @@
             {
               "identifier": "fs:allow-remove",
               "allow": [
+                {"path": "**"},
                 {"path": "$APPDATA/com.mrl.novel-reader/**"}
               ]
             },
             {
               "identifier": "fs:allow-read-dir",
               "allow": [
+                {"path": "**"},
                 {"path": "$APPDATA/com.mrl.novel-reader/**"}
               ]
             }

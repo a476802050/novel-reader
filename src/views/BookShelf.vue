@@ -1,9 +1,17 @@
 <template>
   <div class="bookshelf">
-    <div class="header">
-      <div class="drag-region" data-tauri-drag-region>
-        <h1>我的书架</h1>
+    <!-- 标题栏：整条都是拖动区，窗口再窄也保留固定高度，鼠标随便按住哪里都能拖 -->
+    <div class="titlebar" data-tauri-drag-region>
+      <div class="window-controls">
+        <button class="window-btn minimize-btn" @click="minimizeWindow" title="最小化">−</button>
+        <button class="window-btn maximize-btn" @click="toggleMaximize" title="最大化">□</button>
+        <button class="window-btn close-btn" @click="closeWindow" title="关闭">×</button>
       </div>
+    </div>
+
+    <!-- 工具栏：置顶、导入、设置放在标题栏下方，不占用拖动区 -->
+    <div class="toolbar">
+      <h1 class="page-title">我的书架</h1>
       <div class="header-actions">
         <button class="opacity-toggle-btn" @click="toggleOpacity" :title="isFullOpacity ? '恢复透明度' : '完全不透明'">
           ☀️
@@ -22,28 +30,26 @@
         <button class="settings-btn" @click="toggleSettings" title="设置">
           <span class="btn-icon">⚙</span><span class="btn-label">设置</span>
         </button>
-        <div class="window-controls">
-          <button class="window-btn minimize-btn" @click="minimizeWindow" title="最小化">−</button>
-          <button class="window-btn maximize-btn" @click="toggleMaximize" title="最大化">□</button>
-          <button class="window-btn close-btn" @click="closeWindow" title="关闭">×</button>
-        </div>
       </div>
     </div>
 
-    <div v-if="books.length === 0" class="empty-state">
-      <div class="empty-icon">📚</div>
-      <p>书架空空如也</p>
-      <p class="empty-hint">点击"导入小说"添加你的第一本书</p>
-    </div>
+    <!-- 独立的滚动区域：窗口再小也能用滚轮上下浏览书架 -->
+    <div class="shelf-body">
+      <div v-if="books.length === 0" class="empty-state">
+        <div class="empty-icon">📚</div>
+        <p>书架空空如也</p>
+        <p class="empty-hint">点击"导入小说"添加你的第一本书</p>
+      </div>
 
-    <div v-else class="book-grid">
-      <BookCard
-        v-for="book in books"
-        :key="book.id"
-        :book="book"
-        @open="openBook"
-        @delete="deleteBook"
-      />
+      <div v-else class="book-grid">
+        <BookCard
+          v-for="book in books"
+          :key="book.id"
+          :book="book"
+          @open="openBook"
+          @delete="deleteBook"
+        />
+      </div>
     </div>
 
     <div v-if="loading" class="loading-overlay">
@@ -67,6 +73,8 @@ import { storage } from '../utils/storage.js';
 import { openFileDialog } from '../utils/fileParser.js';
 import { detectChapters } from '../utils/chapterDetector.js';
 import { setWindowAlwaysOnTop } from '../utils/windowActions.js';
+import { resolveStoredPath } from '../utils/persist.js';
+import { sortBooks, getRecentTime } from '../utils/bookSorter.js';
 
 const emit = defineEmits(['openReader']);
 
@@ -94,6 +102,8 @@ onUnmounted(() => {
 
 function handleSettingsChange() {
   isAlwaysOnTop.value = storage.getSettings().alwaysOnTop;
+  // 排序方式可能在设置里被改过，重新排一次
+  loadBooks();
 }
 
 async function toggleAlwaysOnTop() {
@@ -116,7 +126,24 @@ function loadOpacityState() {
 }
 
 function loadBooks() {
-  books.value = storage.getBooks();
+  const all = storage.getBooks();
+  const lastOpened = storage.getLastOpenedMap();
+  const progress = storage.getAllProgress();
+  const mode = storage.getSettings().shelfSort || 'recent';
+
+  // 展示用的时间挂在副本上，不回写含章节索引的书目文件。
+  // 旧书可能只有阅读进度、没有新的打开记录，两者取较新的那个。
+  books.value = sortBooks(
+    all.map(book => ({
+      ...book,
+      lastOpenedAt: Math.max(
+        Number(lastOpened[book.id]) || 0,
+        Number(progress[book.id] && progress[book.id].updatedAt) || 0
+      ),
+      recentTime: getRecentTime(book, lastOpened, progress),
+    })),
+    { mode, lastOpened, progress }
+  );
 }
 
 async function importBook() {
@@ -125,14 +152,22 @@ async function importBook() {
     loading.value = true;
 
     console.log('调用 openFileDialog...');
-    const { path, content, name } = await openFileDialog();
+    const { path, content, name, chapters: parsedChapters, author, format } = await openFileDialog();
 
-    console.log('文件对话框返回:', { path, name, contentLength: content.length });
+    console.log('文件对话框返回:', { path, name, format, contentLength: content.length });
 
-    // 检测章节
-    console.log('开始检测章节...');
-    const chapters = detectChapters(content);
-    console.log('检测到章节数:', chapters.length);
+    // EPUB 自带目录与精确行号，直接使用；仅当解析结果不足两章时
+    // （整本书塞进单个 XHTML 的情况）才回退到正则识别章节
+    let chapters = parsedChapters || [];
+    console.log(`解析得到的章节数: ${chapters.length}（格式 ${format || 'txt'}）`);
+
+    if (chapters.length <= 1) {
+      const detected = detectChapters(content);
+      if (detected.length > chapters.length) {
+        chapters = detected;
+        console.log('回退到章节识别，章节数:', chapters.length);
+      }
+    }
 
     // 创建章节索引（不包含内容，只保存位置信息）
     const chapterIndex = chapters.map(ch => ({
@@ -146,6 +181,8 @@ async function importBook() {
       id: Date.now().toString(),
       title: name,
       path,
+      format: format || 'txt',
+      author: author || '',
       wordCount: content.length,
       chapterCount: chapters.length,
       addedAt: Date.now(),
@@ -178,6 +215,8 @@ async function importBook() {
 }
 
 function openBook(book) {
+  // 打开的瞬间就打点：即使随后强退、没有保存阅读进度，顺序也是对的
+  storage.markBookOpened(book.id);
   emit('openReader', book.id);
 }
 
@@ -200,7 +239,7 @@ async function deleteBook(bookId) {
   if (book && book.path) {
     try {
       const { remove } = await import('@tauri-apps/plugin-fs');
-      await remove(book.path);
+      await remove(await resolveStoredPath(book.path));
       console.log('文件已删除:', book.path);
     } catch (error) {
       console.error('删除文件失败:', error);
@@ -272,41 +311,58 @@ async function closeWindow() {
 
 <style scoped>
 .bookshelf {
-  min-height: 100vh;
-  padding: 40px;
-  padding-top: 60px;
-  background: transparent;
-}
-
-.header {
+  /* 固定为一屏高，配合下面的 .shelf-body 形成「头固定、内容滚动」的分栏 */
+  height: 100vh;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 40px;
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  padding: 12px 40px;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
   background: transparent;
-  z-index: 100;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
-.drag-region {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
+/* 唯一可滚动区域：滚轮、滚动条、触屏拖动都作用在这里 */
+.shelf-body {
+  flex: 1 1 auto;
+  /* flex 子项默认 min-height:auto 会被内容撑开，必须归零才能出现滚动 */
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 24px 40px 40px;
+  overscroll-behavior: contain;
+}
+
+/* 标题栏：只放窗口控制按钮，剩下横向空间全部是拖动区 */
+.titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 34px;
+  flex-shrink: 0;
+  padding: 0 4px;
   cursor: move;
   user-select: none;
+  z-index: 100;
 }
 
-.header h1 {
-  font-size: 28px;
+/* 工具栏：标题 + 功能按钮，位于标题栏下方，不参与拖动 */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 2px 40px 12px;
+  background: transparent;
+  z-index: 90;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.page-title {
+  margin: 0;
+  font-size: 24px;
   font-weight: 600;
   color: #333;
-  margin: 0;
-  pointer-events: none;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -518,11 +574,15 @@ async function closeWindow() {
 
 /* 窄窗口：优先保证设置、置顶和窗口控制按钮可见 */
 @media (max-width: 760px) {
-  .header {
+  .toolbar {
     padding: 8px 16px;
   }
 
-  .header h1 {
+  .shelf-body {
+    padding: 16px 16px 24px;
+  }
+
+  .page-title {
     font-size: 20px;
   }
 
@@ -549,7 +609,7 @@ async function closeWindow() {
 }
 
 @media (max-width: 720px) {
-  .header h1 {
+  .page-title {
     display: none;
   }
 }
@@ -584,7 +644,7 @@ async function closeWindow() {
 }
 
 @media (max-width: 360px) {
-  .header {
+  .toolbar {
     padding: 6px 8px;
   }
 

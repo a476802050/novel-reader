@@ -173,6 +173,21 @@
         />
       </div>
 
+      <!-- 书架排序 -->
+      <div class="setting-group">
+        <label class="setting-label">书架排序</label>
+        <select v-model="settings.shelfSort" @change="updateSettings" class="select">
+          <option
+            v-for="option in shelfSortOptions"
+            :key="option.value"
+            :value="option.value"
+          >
+            {{ option.label }}
+          </option>
+        </select>
+        <p class="setting-hint">「最近打开」会把刚读过的书排到最前面</p>
+      </div>
+
       <!-- 重置按钮 -->
       <div class="setting-group">
         <button class="reset-btn" @click="resetSettings">
@@ -206,7 +221,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { storage } from '../utils/storage.js';
-import { DEFAULT_FONTS, DEFAULT_BG_COLORS, DEFAULT_TEXT_COLORS, DEFAULT_SETTINGS } from '../utils/constants.js';
+import { DEFAULT_FONTS, DEFAULT_BG_COLORS, DEFAULT_TEXT_COLORS, DEFAULT_SETTINGS, SHELF_SORT_OPTIONS } from '../utils/constants.js';
 import KeyBindingsPanel from './KeyBindingsPanel.vue';
 
 defineProps({
@@ -226,6 +241,7 @@ const settings = ref({ ...DEFAULT_SETTINGS });
 const fonts = DEFAULT_FONTS;
 const bgColors = DEFAULT_BG_COLORS;
 const textColors = DEFAULT_TEXT_COLORS;
+const shelfSortOptions = SHELF_SORT_OPTIONS;
 const showKeyBindings = ref(false);
 
 onMounted(() => {

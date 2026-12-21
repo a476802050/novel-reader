@@ -1,19 +1,23 @@
 // 常量配置
 
 // 章节识别正则表达式
+// 中文数字里「零」有多种写法：零 / 〇(U+3007) / ○(U+25CB)，古籍与电子书都很常见
+const CN_NUM = '[一二三四五六七八九十百千零两〇○]';
+
 export const CHAPTER_PATTERNS = [
-  // 中文章节：第一章、第1章、第一百章等
-  /^第[一二三四五六七八九十百千\d]+章.*/,
+  // 中文章节：第一章、第1章、第一百章、第一回、第3节 等
+  new RegExp(`^第${CN_NUM}*[\\d]*[章回節节幕].*`),
   // 英文章节：Chapter 1、Chapter One等
   /^Chapter\s+[\dA-Za-z]+.*/i,
   // 纯数字章节：001、1.、1、等
   /^\d{1,4}[\.、\s].*/,
   // 卷+章节：第一卷 第一章
-  /^第[一二三四五六七八九十百千\d]+卷\s*第[一二三四五六七八九十百千\d]+章.*/,
+  new RegExp(`^第${CN_NUM}+卷\\s*第${CN_NUM}+[章回節节幕].*`),
 ];
 
 // 默认字体配置
 export const DEFAULT_FONTS = [
+  { label: '霞鹜文楷 GB（内置）', value: "'霞鹜文楷 GB', 'LXGW WenKai GB', '霞鹜文楷 GB 轻便版', 'LXGW WenKai GB Lite', 'NR WenKai GB Lite', KaiTi, serif" },
   { label: '宋体', value: 'SimSun, serif' },
   { label: '黑体', value: 'SimHei, sans-serif' },
   { label: '楷体', value: 'KaiTi, serif' },
@@ -57,7 +61,15 @@ export const DEFAULT_SETTINGS = {
   booksPath: './books', // 默认小说存储路径
   windowTitle: '摸鱼神器', // 窗口标题
   alwaysOnTop: false, // 窗口是否置顶
+  shelfSort: 'recent', // 书架排序方式：recent 最近打开 / added 添加顺序 / title 书名
 };
+
+// 书架排序方式选项
+export const SHELF_SORT_OPTIONS = [
+  { label: '最近打开', value: 'recent' },
+  { label: '添加顺序', value: 'added' },
+  { label: '书名', value: 'title' },
+];
 
 // 默认快捷键配置
 export const DEFAULT_KEYBINDINGS = {
@@ -96,4 +108,5 @@ export const STORAGE_KEYS = {
   KEYBINDINGS: 'novel_reader_keybindings',
   OPACITY_STATE: 'novel_reader_opacity_state',
   WINDOW_STATE: 'novel_reader_window_state',
+  LAST_OPENED: 'novel_reader_last_opened',
 };

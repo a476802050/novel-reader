@@ -1,4 +1,5 @@
 import { STORAGE_KEYS, DEFAULT_SETTINGS, DEFAULT_KEYBINDINGS } from './constants.js';
+import { getItem, setItem, removeItem } from './persist.js';
 
 /**
  * 存储管理类
@@ -9,7 +10,7 @@ class StorageManager {
    * @returns {Array} 书籍列表
    */
   getBooks() {
-    const data = localStorage.getItem(STORAGE_KEYS.BOOKS);
+    const data = getItem(STORAGE_KEYS.BOOKS);
     return data ? JSON.parse(data) : [];
   }
 
@@ -27,7 +28,7 @@ class StorageManager {
       books.push(book);
     }
 
-    localStorage.setItem(STORAGE_KEYS.BOOKS, JSON.stringify(books));
+    setItem(STORAGE_KEYS.BOOKS, JSON.stringify(books));
   }
 
   /**
@@ -37,18 +38,24 @@ class StorageManager {
   deleteBook(bookId) {
     const books = this.getBooks();
     const filtered = books.filter(b => b.id !== bookId);
-    localStorage.setItem(STORAGE_KEYS.BOOKS, JSON.stringify(filtered));
+    setItem(STORAGE_KEYS.BOOKS, JSON.stringify(filtered));
 
-    // 同时删除该书的阅读进度
+    // 同时删除该书的阅读进度与最近打开记录
     this.deleteProgress(bookId);
+    const lastOpened = this.getLastOpenedMap();
+    if (lastOpened[bookId]) {
+      delete lastOpened[bookId];
+      setItem(STORAGE_KEYS.LAST_OPENED, JSON.stringify(lastOpened));
+    }
   }
 
   /**
    * 清除所有书籍记录
    */
   clearAllBooks() {
-    localStorage.setItem(STORAGE_KEYS.BOOKS, JSON.stringify([]));
-    localStorage.setItem(STORAGE_KEYS.READING_PROGRESS, JSON.stringify({}));
+    setItem(STORAGE_KEYS.BOOKS, JSON.stringify([]));
+    setItem(STORAGE_KEYS.READING_PROGRESS, JSON.stringify({}));
+    setItem(STORAGE_KEYS.LAST_OPENED, JSON.stringify({}));
   }
 
   /**
@@ -66,7 +73,7 @@ class StorageManager {
    * @returns {Object} 设置对象
    */
   getSettings() {
-    const data = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+    const data = getItem(STORAGE_KEYS.SETTINGS);
     return data ? { ...DEFAULT_SETTINGS, ...JSON.parse(data) } : DEFAULT_SETTINGS;
   }
 
@@ -75,7 +82,51 @@ class StorageManager {
    * @param {Object} settings - 设置对象
    */
   saveSettings(settings) {
-    localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+    setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+  }
+
+  /**
+   * 获取全部阅读进度
+   * @returns {Object} { [bookId]: {chapterIndex, scrollPosition, updatedAt} }
+   */
+  getAllProgress() {
+    const data = getItem(STORAGE_KEYS.READING_PROGRESS);
+    if (!data) return {};
+    try {
+      const parsed = JSON.parse(data);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (error) {
+      console.warn('阅读进度解析失败:', error);
+      return {};
+    }
+  }
+
+  /**
+   * 获取每本书的最近打开时间
+   * @returns {Object} { [bookId]: timestamp }
+   */
+  getLastOpenedMap() {
+    const data = getItem(STORAGE_KEYS.LAST_OPENED);
+    if (!data) return {};
+    try {
+      const parsed = JSON.parse(data);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (error) {
+      console.warn('最近打开记录解析失败:', error);
+      return {};
+    }
+  }
+
+  /**
+   * 记录一本书被打开。时间戳存在 store.json（小而高频），
+   * 不写进含章节索引的 library.json，避免每次点书都重写 MB 级文件。
+   * @param {string} bookId - 书籍ID
+   */
+  markBookOpened(bookId) {
+    if (!bookId) return;
+    const map = this.getLastOpenedMap();
+    map[bookId] = Date.now();
+    setItem(STORAGE_KEYS.LAST_OPENED, JSON.stringify(map));
   }
 
   /**
@@ -84,9 +135,7 @@ class StorageManager {
    * @returns {Object|null} 进度对象 {chapterIndex, scrollPosition}
    */
   getProgress(bookId) {
-    const data = localStorage.getItem(STORAGE_KEYS.READING_PROGRESS);
-    const allProgress = data ? JSON.parse(data) : {};
-    return allProgress[bookId] || null;
+    return this.getAllProgress()[bookId] || null;
   }
 
   /**
@@ -96,8 +145,7 @@ class StorageManager {
    * @param {number} scrollPosition - 滚动位置
    */
   saveProgress(bookId, chapterIndex, scrollPosition = 0) {
-    const data = localStorage.getItem(STORAGE_KEYS.READING_PROGRESS);
-    const allProgress = data ? JSON.parse(data) : {};
+    const allProgress = this.getAllProgress();
 
     allProgress[bookId] = {
       chapterIndex,
@@ -105,7 +153,7 @@ class StorageManager {
       updatedAt: Date.now(),
     };
 
-    localStorage.setItem(STORAGE_KEYS.READING_PROGRESS, JSON.stringify(allProgress));
+    setItem(STORAGE_KEYS.READING_PROGRESS, JSON.stringify(allProgress));
   }
 
   /**
@@ -113,10 +161,9 @@ class StorageManager {
    * @param {string} bookId - 书籍ID
    */
   deleteProgress(bookId) {
-    const data = localStorage.getItem(STORAGE_KEYS.READING_PROGRESS);
-    const allProgress = data ? JSON.parse(data) : {};
+    const allProgress = this.getAllProgress();
     delete allProgress[bookId];
-    localStorage.setItem(STORAGE_KEYS.READING_PROGRESS, JSON.stringify(allProgress));
+    setItem(STORAGE_KEYS.READING_PROGRESS, JSON.stringify(allProgress));
   }
 
   /**
@@ -124,12 +171,7 @@ class StorageManager {
    * @returns {Object|null} 书籍对象
    */
   getLastReadBook() {
-    const data = localStorage.getItem(STORAGE_KEYS.READING_PROGRESS);
-    if (!data) return null;
-
-    const allProgress = JSON.parse(data);
-    const entries = Object.entries(allProgress);
-
+    const entries = Object.entries(this.getAllProgress());
     if (entries.length === 0) return null;
 
     // 找到最近更新的进度
@@ -145,7 +187,7 @@ class StorageManager {
    * @returns {Object} 快捷键配置对象
    */
   getKeyBindings() {
-    const data = localStorage.getItem(STORAGE_KEYS.KEYBINDINGS);
+    const data = getItem(STORAGE_KEYS.KEYBINDINGS);
     return data ? { ...DEFAULT_KEYBINDINGS, ...JSON.parse(data) } : DEFAULT_KEYBINDINGS;
   }
 
@@ -154,7 +196,7 @@ class StorageManager {
    * @param {Object} keyBindings - 快捷键配置对象
    */
   saveKeyBindings(keyBindings) {
-    localStorage.setItem(STORAGE_KEYS.KEYBINDINGS, JSON.stringify(keyBindings));
+    setItem(STORAGE_KEYS.KEYBINDINGS, JSON.stringify(keyBindings));
   }
 
   /**
@@ -162,7 +204,7 @@ class StorageManager {
    * @returns {Object} 透明度状态对象 {isFullOpacity, previousOpacity}
    */
   getOpacityState() {
-    const data = localStorage.getItem(STORAGE_KEYS.OPACITY_STATE);
+    const data = getItem(STORAGE_KEYS.OPACITY_STATE);
     return data ? JSON.parse(data) : { isFullOpacity: false, previousOpacity: null };
   }
 
@@ -172,7 +214,7 @@ class StorageManager {
    * @param {number|null} previousOpacity - 之前的透明度值
    */
   saveOpacityState(isFullOpacity, previousOpacity) {
-    localStorage.setItem(STORAGE_KEYS.OPACITY_STATE, JSON.stringify({
+    setItem(STORAGE_KEYS.OPACITY_STATE, JSON.stringify({
       isFullOpacity,
       previousOpacity
     }));
@@ -183,7 +225,7 @@ class StorageManager {
    * @returns {Object|null} 窗口状态对象 {x, y, width, height}
    */
   getWindowState() {
-    const data = localStorage.getItem(STORAGE_KEYS.WINDOW_STATE);
+    const data = getItem(STORAGE_KEYS.WINDOW_STATE);
     return data ? JSON.parse(data) : null;
   }
 
@@ -193,9 +235,9 @@ class StorageManager {
    */
   saveWindowState(state) {
     if (state === null) {
-      localStorage.removeItem(STORAGE_KEYS.WINDOW_STATE);
+      removeItem(STORAGE_KEYS.WINDOW_STATE);
     } else {
-      localStorage.setItem(STORAGE_KEYS.WINDOW_STATE, JSON.stringify(state));
+      setItem(STORAGE_KEYS.WINDOW_STATE, JSON.stringify(state));
     }
   }
 }

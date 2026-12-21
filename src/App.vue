@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue';
-import { getCurrentWindow, PhysicalPosition, PhysicalSize } from '@tauri-apps/api/window';
+import { getCurrentWindow, PhysicalPosition, PhysicalSize, availableMonitors } from '@tauri-apps/api/window';
 import BookShelf from './views/BookShelf.vue';
 import Reader from './views/Reader.vue';
 import { storage } from './utils/storage.js';
@@ -43,25 +43,46 @@ let unlistenCloseRequested = null;
 let keyBindingsPanelOpen = false;
 let appliedAlwaysOnTop = null;
 
-// 验证窗口位置是否在屏幕内
-function isPositionValid(x, y, width, height) {
-  // 简单验证:确保窗口至少有一部分在屏幕内
-  // 允许窗口部分超出屏幕,但至少要有100px在屏幕内
-  const minVisibleSize = 100;
+// Windows 在窗口被最小化/隐藏时，会把 outerPosition 报成 -32000,-32000、
+// outerSize 报成 160x28。这不是真实的窗口几何，绝不能存下来。
+function isHiddenGeometry(state) {
+  if (!state) return true;
+  const { x, y, width, height } = state;
+  if (![x, y, width, height].every(Number.isFinite)) return true;
+  return x < -30000 || y < -30000 || width < 200 || height < 100;
+}
 
-  // 获取主屏幕尺寸(简化处理,假设主屏幕从0,0开始)
+// 判断窗口是否至少有一部分落在某块显示器内（坐标均为物理像素，
+// 与 outerPosition / outerSize 一致，也支持负坐标的副屏）
+async function isPositionValid(x, y, width, height) {
+  if (![x, y, width, height].every(Number.isFinite)) return false;
+  if (x < -30000 || y < -30000) return false;
+
+  try {
+    const monitors = await availableMonitors();
+    if (monitors && monitors.length > 0) {
+      const margin = 100;
+      return monitors.some((monitor) => {
+        const mx = monitor.position.x;
+        const my = monitor.position.y;
+        const mw = monitor.size.width;
+        const mh = monitor.size.height;
+        return (
+          x + width > mx + margin &&
+          x < mx + mw - margin &&
+          y + height > my + margin &&
+          y < my + mh - margin
+        );
+      });
+    }
+  } catch (error) {
+    console.warn('获取显示器信息失败，回退到主屏判断:', error);
+  }
+
+  // 回退：只用 webview 提供的主屏 CSS 尺寸做宽松判断
   const screenWidth = window.screen.width;
   const screenHeight = window.screen.height;
-
-  // 检查窗口是否完全在屏幕外
-  if (x + width < minVisibleSize || x > screenWidth - minVisibleSize) {
-    return false;
-  }
-  if (y + height < minVisibleSize || y > screenHeight - minVisibleSize) {
-    return false;
-  }
-
-  return true;
+  return !(x + width < 100 || x > screenWidth - 100 || y + height < 100 || y > screenHeight - 100);
 }
 
 async function restoreWindowState() {
@@ -71,20 +92,24 @@ async function restoreWindowState() {
 
     console.log('尝试恢复窗口状态:', savedState);
 
-    if (savedState) {
-      // 验证窗口位置是否有效
-      if (isPositionValid(savedState.x, savedState.y, savedState.width, savedState.height)) {
-        await appWindow.setPosition(new PhysicalPosition(savedState.x, savedState.y));
-        await appWindow.setSize(new PhysicalSize(savedState.width, savedState.height));
-        console.log('窗口状态已恢复:', savedState);
-      } else {
-        console.log('保存的窗口位置无效,使用默认位置');
-        // 清除无效的窗口状态
-        storage.saveWindowState(null);
-      }
-    } else {
-      console.log('没有保存的窗口状态');
+    if (!savedState || isHiddenGeometry(savedState)) {
+      console.log('没有可用的窗口状态，保持默认窗口');
+      return;
     }
+
+    // 尺寸和位置分开判断：位置失效（换了显示器、外接屏拔了）不应该连尺寸一起丢掉
+    const width = Math.max(320, Math.round(savedState.width));
+    const height = Math.max(100, Math.round(savedState.height));
+    await appWindow.setSize(new PhysicalSize(width, height));
+
+    if (await isPositionValid(savedState.x, savedState.y, width, height)) {
+      await appWindow.setPosition(new PhysicalPosition(savedState.x, savedState.y));
+      console.log('窗口状态已恢复:', { ...savedState, width, height });
+    } else {
+      console.log('保存的窗口位置无效，只恢复尺寸');
+    }
+    // 注意：无效状态保留不删。启动时偶发的事件可能写进临时假坐标，
+    // 删掉会把用户上次真正调整过的尺寸也一起抹掉。
   } catch (error) {
     console.error('恢复窗口状态失败:', error);
   }
@@ -93,8 +118,12 @@ async function restoreWindowState() {
 async function saveCurrentWindowState() {
   try {
     const appWindow = getCurrentWindow();
-    const position = await appWindow.outerPosition();
-    const size = await appWindow.outerSize();
+    const [position, size, visible, minimized] = await Promise.all([
+      appWindow.outerPosition(),
+      appWindow.outerSize(),
+      appWindow.isVisible().catch(() => true),
+      appWindow.isMinimized().catch(() => false),
+    ]);
 
     const state = {
       x: position.x,
@@ -102,6 +131,12 @@ async function saveCurrentWindowState() {
       width: size.width,
       height: size.height
     };
+
+    // 隐藏 / 最小化 / 启动过渡期间的事件一律不写入，避免污染已保存的状态
+    if (!visible || minimized || isHiddenGeometry(state)) {
+      console.log('窗口处于隐藏或最小化状态，跳过保存:', state);
+      return;
+    }
 
     storage.saveWindowState(state);
     console.log('窗口状态已保存:', state);
@@ -284,6 +319,16 @@ function backToBookshelf() {
 </template>
 
 <style>
+/* 随程序内置的霞鹜文楷 GB 轻便版（SIL OFL 1.1）。
+   用自定义别名，系统若装了完整版会优先使用系统字体，没装才回退到内置字体。 */
+@font-face {
+  font-family: 'NR WenKai GB Lite';
+  src: url('/fonts/LXGWWenKaiGBLite-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 * {
   margin: 0;
   padding: 0;

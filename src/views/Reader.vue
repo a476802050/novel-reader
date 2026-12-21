@@ -1,6 +1,6 @@
 <template>
   <div class="reader" :style="readerStyle" @mousemove="handleMouseMove">
-    <div class="reader-header" :class="{ 'header-hidden': !showHeader }">
+    <div class="reader-header" :class="{ 'header-hidden': !showHeader }" data-tauri-drag-region>
       <div class="header-left">
         <button class="back-btn" @click="goBack" title="返回书架">
           <span class="back-icon">←</span><span class="btn-label">返回书架</span>
@@ -538,6 +538,8 @@ function hexToRgba(hex, alpha) {
 .drag-region {
   flex: 1;
   min-width: 0;
+  /* 窄窗口下书名会被隐藏，固定一个最小高度，保证始终有地方可以按住拖动窗口 */
+  min-height: 32px;
   overflow: hidden;
   display: flex;
   align-items: center;

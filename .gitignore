@@ -31,3 +31,24 @@ books/
 
 # Claude Code
 .claude/
+
+# 便携版运行数据（含书架、阅读进度与导入的小说，涉及隐私，切勿提交）
+data/
+data/**
+*.local.json
+
+# 本地构建产物与打包文件
+build-out/
+*.exe
+*.msi
+*.dmg
+*.zip
+*.7z
+*.old
+
+# 签名密钥与本地环境
+.env
+.env.*
+*.key
+*.pem
+*.p12

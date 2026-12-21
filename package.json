@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "node tests/epub.test.mjs && node tests/shelf-sort.test.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

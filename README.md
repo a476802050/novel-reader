@@ -7,12 +7,28 @@
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-blue.svg)
 ![Vue](https://img.shields.io/badge/Vue-3.x-green.svg)
 
+## 关于本分支
+
+> 本仓库是基于上游 [02liu/novel-reader](https://github.com/02liu/novel-reader) `v1.0.6`（2026-10-18）的**非官方衍生分支**。原项目由 Vionkashi 开发，采用 MIT License（`Copyright (c) 2026 Vionkashi`）；原 LICENSE 与版权声明完整保留，本分支新增代码同样按 MIT 许可提供。本分支与上游作者无关联，也不代表官方版本。
+
+相对上游 `v1.0.6` 的改动：
+
+| 改动 | 说明 |
+|---|---|
+| EPUB 导入 | 新增零依赖 ZIP / EPUB 解析器，支持 EPUB 2/3、OPF / NCX / nav 目录、编码自动识别与硬折行合并 |
+| 真·便携模式 | 书架、进度与书籍正文改存 exe 同级 `data/`，旧版 localStorage 数据自动迁移 |
+| 内置霞鹜文楷 GB | 内置轻便版 Regular 字体（SIL OFL 1.1，官方原文件未修改），许可见下方「第三方资源」 |
+| 书架按最近打开排序 | 轻量时间戳存 `store.json`，不改动含章节索引的书目文件；可在设置里切回添加顺序或按书名排 |
+| 窗口与布局 | 修复最小化时写入伪坐标导致窗口尺寸不记忆；置顶 / 导入 / 设置下移到标题栏下方；书架改为独立滚动区 |
+| 章节识别与测试 | 扩展章节正则（回 / 節 / 幕、`○` 作零等）；新增 `tests/` 下的解析单测与体检脚本 |
+
 ## 特色功能
 
 - 🎭 **窗口透明** - 支持背景透明度调节，可透视桌面或其他窗口
 - 🚨 **老板键** - 一键隐藏/最小化窗口，快速切换
 - ⌨️ **自定义快捷键** - 所有操作均可自定义快捷键
 - 📖 **智能章节识别** - 自动识别多种章节格式
+- 📚 **EPUB 支持** - 直接导入 EPUB 电子书，按书籍自带目录切分章节
 - 💾 **阅读进度记忆** - 自动保存阅读位置，下次打开继续阅读
 - 🎨 **高度可定制** - 字体、颜色、间距等均可自由调整
 - 🪟 **无边框窗口** - 简洁美观，可自由调整大小
@@ -23,7 +39,7 @@
 
 | 功能 | 说明 |
 |------|------|
-| 导入小说 | 支持导入 `.txt` 格式的小说文件 |
+| 导入小说 | 支持导入 `.txt` 与 `.epub` 格式的小说文件 |
 | 书籍列表 | 显示所有已导入的书籍，包含书名和章节数 |
 | 删除书籍 | 支持删除单本书籍（同时删除本地缓存文件） |
 | 清除缓存 | 一键清除所有已导入的小说文件 |
@@ -85,30 +101,52 @@
 | 格式类型 | 示例 |
 |----------|------|
 | 中文数字 | `第一章`、`第十二章`、`第一百章` |
+| 中文回目 | `第一回`、`第一二○回`、`第3节`（零的 `〇` / `○` 写法都认） |
 | 阿拉伯数字 | `第1章`、`第12章`、`第100章` |
-| 英文格式 | `Chapter 1`、`Chapter 12` |
+| 英文格式 | `Chapter 1`、`Chapter 12`、`Chapter IV`（罗马数字） |
 | 纯数字 | `001 标题`、`1. 标题`、`1、标题` |
 | 卷+章节 | `第一卷 第一章` |
 
 > 章节目录中的序号会根据章节标题自动提取，无法识别的章节（如"序章"、"作者的话"）显示为 ★
+>
+> 导入 `.epub` 时不依赖这些规则：章节直接取自书籍自带目录，标题与顺序和官方阅读器一致。
+> 只有目录缺失、或整本书只有一章时，才会用上述规则兜底。
 
 ## 文件存储
 
-### 小说文件存储位置
+### 便携模式（默认）
 
-导入的小说文件会复制到应用数据目录：
+程序优先把数据放在**自己所在的目录**，整个文件夹拷到别的电脑 / U 盘也能直接接着用：
+
+```
+<exe 所在目录>/
+├── novel-reader.exe
+└── data/
+    ├── store.json      # 阅读进度、设置、快捷键、窗口状态（高频写，体积小）
+    ├── library.json    # 书目与章节索引（只在书目变化时写）
+    └── books/          # 导入时落盘的正文
+        └── 1793753439923_猎魔人.txt
+```
+
+首次运行会自动创建 `data/`。如果从旧版本升级，旧的 `localStorage` 数据会自动迁移进数据文件，
+留在 AppData 里的旧书也会被复制一份到 `data/books`（源文件保留不删），之后整个文件夹拷到
+别的电脑 / U 盘，书架、进度、正文都在。
+
+### 回退模式
+
+如果程序目录不可写（例如装在 `C:\Program Files` 下且没有管理员权限），会自动退回系统目录：
 
 ```
 Windows: C:\Users\<用户名>\AppData\Roaming\com.mrl.novel-reader\books\
 ```
 
-### 配置数据存储
+此时书目与进度仍写在 WebView2 的 `localStorage` 里，功能不受影响，只是不再便携。
 
-用户设置、书籍信息、阅读进度等数据存储在浏览器的 `localStorage` 中：
+### 配置数据
 
 | 存储键 | 内容 |
 |--------|------|
-| `novel_reader_books` | 书籍列表信息 |
+| `novel_reader_books` | 书籍列表信息（含章节索引） |
 | `novel_reader_settings` | 阅读器设置 |
 | `novel_reader_progress` | 阅读进度 |
 | `novel_reader_keybindings` | 快捷键配置 |
@@ -117,14 +155,25 @@ Windows: C:\Users\<用户名>\AppData\Roaming\com.mrl.novel-reader\books\
 
 ### 支持的文件格式
 
-- **格式**：`.txt` 纯文本文件
-- **编码**：UTF-8（推荐）、GBK、GB2312
+#### `.txt` 纯文本
+
+- **编码**：自动识别 UTF-8 / GBK / GB2312 / UTF-16（无需手动转码）
+- **章节来源**：由程序按下方「章节识别规则」用正则匹配
+
+#### `.epub` 电子书
+
+- **兼容版本**：EPUB 2（`toc.ncx` 目录）与 EPUB 3（`nav` 导航文档）
+- **章节来源**：优先读取书籍自带的目录，标题与顺序与官方阅读器一致；
+  目录缺失时回退到文档内标题，再回退到正则识别
+- **导入行为**：解析后会把正文抽成纯文本保存在 `books` 目录（`.txt`），
+  原始 EPUB 不会复制，删除书籍时一并清理
+- **不支持的**：图片、音视频、脚注弹窗、DRM 加密的电子书（后者本就无法解析）
 
 ### 文件要求
 
 1. **文件大小**：建议单个文件不超过 50MB
-2. **章节格式**：章节标题需独占一行，符合上述章节识别规则
-3. **文件命名**：文件名将作为书籍名称显示
+2. **章节格式**：`.txt` 的章节标题需独占一行，符合上述章节识别规则（`.epub` 不要求）
+3. **文件命名**：`.txt` 以文件名作为书籍名称；`.epub` 优先使用书内元数据中的书名
 
 ### 示例文件结构
 
@@ -201,6 +250,18 @@ npm run tauri build
 | MSI 安装包 | `src-tauri/target/release/bundle/msi/` |
 | NSIS 安装包 | `src-tauri/target/release/bundle/nsis/` |
 
+#### 测试
+
+EPUB 解析逻辑有独立的 Node 测试，不需要启动 Tauri：
+
+```bash
+# 单元测试：真实 EPUB（古登堡）+ 两种合成样书，共 29 项检查
+npm test
+
+# 体检脚本：可传入任意 epub 文件，逐本检查章节与正文质量
+node tests/check-epub-files.mjs 我的书.epub 另一本.epub
+```
+
 ## 技术栈
 
 | 技术 | 用途 |
@@ -209,7 +270,7 @@ npm run tauri build
 | [Vue 3](https://vuejs.org/) | 前端框架 |
 | [Vite](https://vitejs.dev/) | 构建工具 |
 | [Vue Router](https://router.vuejs.org/) | 路由管理 |
-| localStorage | 本地数据存储 |
+| data/store.json | 便携存储（不可写时回退 localStorage） |
 
 ## 项目结构
 
@@ -227,8 +288,11 @@ novel-reader/
 │   │   └── TitleBar.vue          # 自定义标题栏
 │   ├── utils/                    # 工具函数
 │   │   ├── constants.js          # 常量配置
-│   │   ├── fileParser.js         # 文件解析
+│   │   ├── fileParser.js         # 文件解析（txt / epub 导入）
+│   │   ├── epubParser.js         # EPUB 解析（OPF / NCX / nav / 正文抽取）
+│   │   ├── zipReader.js          # 极简 ZIP 读取器（零依赖解压）
 │   │   ├── chapterDetector.js    # 章节识别
+│   │   ├── persist.js            # 便携存储（exe 同级 data 目录）
 │   │   └── storage.js            # 数据存储
 │   ├── router/                   # 路由配置
 │   │   └── index.js
@@ -255,7 +319,21 @@ novel-reader/
 
 ### Q: 导入的小说乱码怎么办？
 
-A: 请确保小说文件编码为 UTF-8。可以使用记事本打开文件，另存为时选择 UTF-8 编码。
+A: 程序会自动识别 UTF-8 / GBK / GB2312 / UTF-16，正常情况无需处理。
+如果仍有乱码，多半是文件本身混用了多种编码（例如中转站拼接的 txt），
+可以用 [Notepad++](https://notepad-plus-plus.org/) 打开后「转为 UTF-8 编码」再另存。
+
+### Q: 支持 EPUB 吗？导入后为什么没有插图？
+
+A: 支持 EPUB 2 / EPUB 3。本阅读器只渲染纯文本，所以导入时会把 EPUB 的正文
+（含书籍自带目录结构）抽成文本保存，插图、样式、脚注弹窗都不会保留。
+带 DRM 加密的电子书无法解析（这是加密本身的限制）。
+
+### Q: 导入 EPUB 提示「解析失败」怎么办？
+
+A: 常见原因是文件不完整或加密。可以先确认文件能被其他阅读器（如 Calibre）正常打开；
+如果只是想在本书里看，也可以用 Calibre 转成 txt：
+`ebook-convert 书名.epub 书名.txt`。
 
 ### Q: 章节识别不正确怎么办？
 
@@ -265,7 +343,7 @@ A: 请检查小说的章节标题格式是否符合识别规则。章节标题�
 
 A:
 1. 删除应用程序
-2. 删除数据目录：`C:\Users\<用户名>\AppData\Roaming\com.mrl.novel-reader\`
+2. 便携版：删除程序目录下的 `data` 文件夹；回退模式：删除 `C:\Users\<用户名>\AppData\Roaming\com.mrl.novel-reader\`
 3. 清除浏览器 localStorage（可选）
 
 ### Q: 支持 macOS / Linux 吗？
@@ -293,7 +371,14 @@ A: 目前仅在 Windows 上测试，理论上 Tauri 支持跨平台，但可能�
 
 ## 许可证
 
-本项目基于 [MIT License](LICENSE) 开源。
+本项目代码基于 [MIT License](LICENSE) 开源，原版权声明 `Copyright (c) 2026 Vionkashi`（上游作者）完整保留；本分支新增代码同样以 MIT 许可提供。
+
+### 第三方资源
+
+| 资源 | 文件 | 许可 | 说明 |
+|---|---|---|---|
+| 霞鹜文楷 GB 轻便版 v1.530 | `public/fonts/LXGWWenKaiGBLite-Regular.ttf` | [SIL OFL 1.1](public/fonts/OFL.txt) | 来自 [lxgw/LxgwWenKaiGB-Lite](https://github.com/lxgw/LxgwWenKaiGB-Lite)，许可证全文随字体一同分发；字体为官方原文件，未改名、未修改源码、未转换格式 |
+| Alice's Adventures in Wonderland | `tests/fixtures/alice.epub` | 公共领域 | Project Gutenberg 文本，仅作 EPUB 解析测试样本 |
 
 ## 致谢
 
