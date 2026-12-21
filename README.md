@@ -1,6 +1,6 @@
-# 摸鱼阅读器 (Novel Reader)
+# 摸鱼阅读器 · 增强分支 (Novel Reader+)
 
-一款专为"摸鱼"场景设计的轻量级本地小说阅读器，基于 Tauri + Vue 3 开发。支持窗口透明、老板键、自定义快捷键等特色功能，让你在工作间隙也能享受阅读的乐趣。
+一款基于 Tauri + Vue 3 的本地小说阅读器。在保留原版「摸鱼」特色（窗口透明、老板键、自定义快捷键）的基础上，这个分支补齐了 EPUB 导入、真便携存储、内置霞鹜文楷和书架最近打开排序，更适合放在 U 盘里随身带着看。
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows-lightgrey.svg)
@@ -9,9 +9,9 @@
 
 ## 关于本分支
 
-> 本仓库是基于上游 [02liu/novel-reader](https://github.com/02liu/novel-reader) `v1.0.6`（2026-10-18）的**非官方衍生分支**。原项目由 Vionkashi 开发，采用 MIT License（`Copyright (c) 2026 Vionkashi`）；原 LICENSE 与版权声明完整保留，本分支新增代码同样按 MIT 许可提供。本分支与上游作者无关联，也不代表官方版本。
+> 本仓库是 [02liu/novel-reader](https://github.com/02liu/novel-reader) `v1.0.6`（2026-10-18）的**个人增强分支（非官方）**，由 a476802050 维护。原项目由 Vionkashi 开发，采用 MIT License（`Copyright (c) 2026 Vionkashi`）；原 LICENSE 与版权声明完整保留，本分支新增代码同样按 MIT 许可提供。本分支与上游作者无关联，也不代表官方版本。
 
-相对上游 `v1.0.6` 的改动：
+相对上游 `v1.0.6`，我在这里做了这些改动：
 
 | 改动 | 说明 |
 |---|---|
@@ -60,7 +60,7 @@
 | 设置项 | 范围/选项 | 默认值 |
 |--------|----------|--------|
 | 字体大小 | 12px - 32px | 18px |
-| 字体类型 | 宋体、黑体、楷体、微软雅黑、系统默认 | 微软雅黑 |
+| 字体类型 | 霞鹜文楷 GB（内置）、宋体、黑体、楷体、微软雅黑、系统默认 | 微软雅黑 |
 | 字体粗细 | 正常、加粗 | 正常 |
 | 行间距 | 1.0 - 3.0 | 1.8 |
 | 段落间距 | 0px - 30px | 15px |
@@ -191,12 +191,19 @@ Windows: C:\Users\<用户名>\AppData\Roaming\com.mrl.novel-reader\books\
 
 ### 普通用户
 
-直接下载 [Releases](https://github.com/your-username/novel-reader/releases) 页面的安装包：
+本仓库提供**免安装便携版**，源码和构建脚本都在仓库里，可自行构建：
 
-- **便携版**：下载 `novel-reader.exe`，双击即可运行，无需安装
-- **安装版**：下载 `.msi` 或 `.exe` 安装包，安装后使用
+```bash
+npm install
+npm run tauri build -- --no-bundle
+```
 
-> 无需安装任何运行环境，开箱即用！
+构建完成后，把 `src-tauri/target/release/novel-reader.exe` 拷到任意文件夹，双击即可运行
+（字体已内置在 exe 中，无需额外文件）；数据会写在 exe 同级的 `data/`，整个文件夹拷到 U 盘或另一台电脑也能接着用。
+
+> 运行环境：Windows 10 1809（build 17763）及以上 64 位系统，需预装
+> [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
+> 本分支暂未上传编译好的 Release 包，需要现成 exe 的可以联系维护者。
 
 ### 开发者
 
@@ -224,7 +231,7 @@ rustc --version
 
 ```bash
 # 克隆项目
-git clone https://github.com/your-username/novel-reader.git
+git clone https://github.com/a476802050/novel-reader.git
 
 # 进入项目目录
 cd novel-reader
@@ -369,9 +376,11 @@ A: 目前仅在 Windows 上测试，理论上 Tauri 支持跨平台，但可能�
 4. 推送分支：`git push origin feature/your-feature`
 5. 提交 Pull Request
 
+> 如果你的改动对原项目也有价值，可以直接向上游 [02liu/novel-reader](https://github.com/02liu/novel-reader) 提 PR。
+
 ## 许可证
 
-本项目代码基于 [MIT License](LICENSE) 开源，原版权声明 `Copyright (c) 2026 Vionkashi`（上游作者）完整保留；本分支新增代码同样以 MIT 许可提供。
+本分支代码基于 [MIT License](LICENSE) 开源，原作者 Vionkashi 的版权声明 `Copyright (c) 2026 Vionkashi` 完整保留；本分支新增代码同样以 MIT 许可提供，可自由使用、修改和分发。字体与测试样书的许可见下方「第三方资源」。
 
 ### 第三方资源
 
@@ -386,4 +395,4 @@ A: 目前仅在 Windows 上测试，理论上 Tauri 支持跨平台，但可能�
 
 ---
 
-**免责声明**：本软件仅供学习交流使用，请勿用于任何商业用途。请在工作之余合理使用，注意劳逸结合。
+**免责声明**：本软件按 MIT 许可提供，不附带任何担保；使用风险由使用者自行承担。请合理安排阅读时间，注意劳逸结合。
