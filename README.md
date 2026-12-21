@@ -201,9 +201,11 @@ npm run tauri build -- --no-bundle
 构建完成后，把 `src-tauri/target/release/novel-reader.exe` 拷到任意文件夹，双击即可运行
 （字体已内置在 exe 中，无需额外文件）；数据会写在 exe 同级的 `data/`，整个文件夹拷到 U 盘或另一台电脑也能接着用。
 
+不想自己构建的话，可以直接下载 [最新 Release](https://github.com/a476802050/novel-reader/releases/latest)
+里的 `novel-reader-1.0.6-win64-portable.zip`，解压即用。
+
 > 运行环境：Windows 10 1809（build 17763）及以上 64 位系统，需预装
 > [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
-> 本分支暂未上传编译好的 Release 包，需要现成 exe 的可以联系维护者。
 
 ### 开发者
 
