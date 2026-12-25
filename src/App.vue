@@ -19,6 +19,12 @@ const globalStyle = computed(() => {
     ? rawOpacity
     : Math.min(rawOpacity, 0.35);
   const textOpacity = settings.value.textOpacity / 100;
+  const isBlurMode = settings.value.backgroundMode !== 'solid';
+
+  // 悬浮菜单 / 设置抽屉的独立磨砂底色：比主背景更实，保证控件清晰
+  const panelOpacity = isBlurMode
+    ? Math.min(Math.max(rawOpacity, 0.55) + 0.22, 0.85)
+    : Math.min(rawOpacity + 0.1, 0.96);
 
   // 将hex颜色转换为RGB
   const bgRgb = hexToRgb(settings.value.backgroundColor);
@@ -28,6 +34,9 @@ const globalStyle = computed(() => {
     '--bg-color': `rgba(${bgRgb.r}, ${bgRgb.g}, ${bgRgb.b}, ${bgOpacity})`,
     '--text-color': `rgba(${textRgb.r}, ${textRgb.g}, ${textRgb.b}, ${textOpacity})`,
     '--bg-opacity': bgOpacity,
+    '--panel-bg': `rgba(${bgRgb.r}, ${bgRgb.g}, ${bgRgb.b}, ${panelOpacity})`,
+    '--panel-blur': isBlurMode ? 'blur(18px) saturate(1.2)' : 'blur(10px)',
+    '--panel-border': isBlurMode ? 'rgba(255, 255, 255, 0.35)' : 'rgba(0, 0, 0, 0.1)',
   };
 });
 
@@ -364,13 +373,37 @@ body {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
-/* 所有背景元素使用全局背景色 */
+/* 主界面使用全局背景色 */
 .bookshelf,
-.reader,
-.reader-header,
-.settings-panel,
-.chapter-nav {
+.reader {
   background-color: var(--bg-color) !important;
+}
+
+/* 悬浮菜单（顶部工具栏 / 阅读器顶栏）：独立磨砂背景，滚动正文时不会与按钮混在一起 */
+.reader-header,
+.toolbar {
+  background-color: var(--panel-bg) !important;
+  backdrop-filter: var(--panel-blur);
+  -webkit-backdrop-filter: var(--panel-blur);
+  border-bottom: 1px solid var(--panel-border);
+}
+
+/* 设置抽屉：模糊下层书架与正文，GPU 合成，开销远低于系统级模糊 */
+.settings-panel {
+  background-color: var(--panel-bg) !important;
+  backdrop-filter: var(--panel-blur);
+  -webkit-backdrop-filter: var(--panel-blur);
+  border-left: 1px solid var(--panel-border);
+  box-shadow: -4px 0 20px rgba(0, 0, 0, 0.16);
+}
+
+/* 目录抽屉 */
+.chapter-nav {
+  background-color: var(--panel-bg) !important;
+  backdrop-filter: var(--panel-blur);
+  -webkit-backdrop-filter: var(--panel-blur);
+  border-right: 1px solid var(--panel-border);
+  box-shadow: 4px 0 20px rgba(0, 0, 0, 0.16);
 }
 
 /* UI元素使用半透明背景 */
