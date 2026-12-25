@@ -129,7 +129,11 @@ const isChangingChapter = ref(false); // 标记是否正在切换章节
 
 // 阅读器样式
 const readerStyle = computed(() => {
-  const opacity = settings.value.backgroundOpacity / 100;
+  const rawOpacity = settings.value.backgroundOpacity / 100;
+  // 毛玻璃/云母模式下限制色层透明度，避免盖住系统模糊
+  const opacity = settings.value.backgroundMode === 'solid'
+    ? rawOpacity
+    : Math.min(rawOpacity, 0.35);
   return {
     backgroundColor: hexToRgba(settings.value.backgroundColor, opacity),
   };

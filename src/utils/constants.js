@@ -55,6 +55,7 @@ export const DEFAULT_SETTINGS = {
   lineHeight: 1.8,
   paragraphSpacing: 15,
   backgroundColor: '#F5F5DC',
+  backgroundMode: 'solid', // solid 纯色半透明 / blur 轻量毛玻璃 / acrylic 强毛玻璃 / mica 云母
   backgroundOpacity: 100,
   textColor: '#333333', // 文字颜色
   textOpacity: 100, // 文字透明度
@@ -69,6 +70,14 @@ export const SHELF_SORT_OPTIONS = [
   { label: '最近打开', value: 'recent' },
   { label: '添加顺序', value: 'added' },
   { label: '书名', value: 'title' },
+];
+
+// 背景模式选项（毛玻璃由 Windows DWM 系统合成，拖动时自动暂停以保证流畅）
+export const BACKGROUND_MODE_OPTIONS = [
+  { label: '纯色半透明（零开销）', value: 'solid' },
+  { label: '轻量毛玻璃（推荐，拖动流畅）', value: 'blur' },
+  { label: '强毛玻璃（效果更浓，拖动可能掉帧）', value: 'acrylic' },
+  { label: '云母（Win11 最省电，Win10 回退轻量模糊）', value: 'mica' },
 ];
 
 // 默认快捷键配置

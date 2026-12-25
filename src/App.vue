@@ -5,6 +5,7 @@ import BookShelf from './views/BookShelf.vue';
 import Reader from './views/Reader.vue';
 import { storage } from './utils/storage.js';
 import { hideToTray, setWindowAlwaysOnTop } from './utils/windowActions.js';
+import { applyBackgroundMode, pauseDragEffect } from './utils/windowEffects.js';
 
 const currentView = ref('bookshelf');
 const currentBookId = ref(null);
@@ -12,7 +13,11 @@ const settings = ref(storage.getSettings());
 
 // 全局背景样式
 const globalStyle = computed(() => {
-  const bgOpacity = settings.value.backgroundOpacity / 100;
+  const rawOpacity = settings.value.backgroundOpacity / 100;
+  // 毛玻璃/云母模式下，页面色层只作为色调叠加，避免遮住系统模糊
+  const bgOpacity = settings.value.backgroundMode === 'solid'
+    ? rawOpacity
+    : Math.min(rawOpacity, 0.35);
   const textOpacity = settings.value.textOpacity / 100;
 
   // 将hex颜色转换为RGB
@@ -171,6 +176,8 @@ async function resetWindowPosition() {
 }
 
 function handleWindowStateChange() {
+  // 拖动/缩放期间先暂停模糊，避免 DWM 每帧重算导致掉帧
+  pauseDragEffect();
   if (saveWindowStateTimer) {
     clearTimeout(saveWindowStateTimer);
   }
@@ -268,6 +275,7 @@ onMounted(() => {
   window.addEventListener('settingsChanged', async () => {
     settings.value = storage.getSettings();
     await applyAlwaysOnTop(settings.value.alwaysOnTop);
+    await applyBackgroundMode(settings.value.backgroundMode);
   });
 
   // 监听全局样式更新（由 toggleOpacity 触发）
@@ -287,6 +295,7 @@ onMounted(() => {
       await restoreWindowState();
       await setupWindowListeners();
       await applyAlwaysOnTop(storage.getSettings().alwaysOnTop, true);
+      await applyBackgroundMode(storage.getSettings().backgroundMode, true);
     } catch (error) {
       console.error('窗口状态管理初始化失败:', error);
     }
@@ -305,7 +314,7 @@ function backToBookshelf() {
 </script>
 
 <template>
-  <div id="app" :style="globalStyle">
+  <div id="app" :style="globalStyle" :class="{ 'blur-mode': settings.backgroundMode !== 'solid' }">
     <BookShelf
       v-if="currentView === 'bookshelf'"
       @open-reader="openReader"
@@ -348,6 +357,11 @@ body {
   width: 100%;
   min-height: 100vh;
   background-color: var(--bg-color);
+}
+
+/* 毛玻璃模式下给正文加轻微阴影，提高复杂背景上的可读性 */
+#app.blur-mode .chapter-text {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 /* 所有背景元素使用全局背景色 */

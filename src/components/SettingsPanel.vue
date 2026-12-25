@@ -101,6 +101,17 @@
         </div>
       </div>
 
+      <!-- 背景模式 -->
+      <div class="setting-group">
+        <label class="setting-label">背景模式</label>
+        <p class="setting-hint">由 Windows 系统合成，拖动/缩放时自动暂停模糊以保证流畅；推荐「轻量毛玻璃」</p>
+        <select v-model="settings.backgroundMode" @change="updateSettings" class="select">
+          <option v-for="mode in backgroundModeOptions" :key="mode.value" :value="mode.value">
+            {{ mode.label }}
+          </option>
+        </select>
+      </div>
+
       <!-- 背景颜色 -->
       <div class="setting-group">
         <label class="setting-label">背景颜色</label>
@@ -130,7 +141,7 @@
           背景透明度
           <span class="setting-value">{{ settings.backgroundOpacity }}%</span>
         </label>
-        <p class="setting-hint">调整背景的透明度，0%为完全透明</p>
+        <p class="setting-hint">{{ settings.backgroundMode === 'solid' ? '调整背景的透明度，0%为完全透明' : '毛玻璃模式下作为色调浓度，最高 35% 以免遮住模糊' }}</p>
         <input
           type="range"
           min="0"
@@ -221,7 +232,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { storage } from '../utils/storage.js';
-import { DEFAULT_FONTS, DEFAULT_BG_COLORS, DEFAULT_TEXT_COLORS, DEFAULT_SETTINGS, SHELF_SORT_OPTIONS } from '../utils/constants.js';
+import { DEFAULT_FONTS, DEFAULT_BG_COLORS, DEFAULT_TEXT_COLORS, DEFAULT_SETTINGS, SHELF_SORT_OPTIONS, BACKGROUND_MODE_OPTIONS } from '../utils/constants.js';
 import KeyBindingsPanel from './KeyBindingsPanel.vue';
 
 defineProps({
@@ -242,6 +253,7 @@ const fonts = DEFAULT_FONTS;
 const bgColors = DEFAULT_BG_COLORS;
 const textColors = DEFAULT_TEXT_COLORS;
 const shelfSortOptions = SHELF_SORT_OPTIONS;
+const backgroundModeOptions = BACKGROUND_MODE_OPTIONS;
 const showKeyBindings = ref(false);
 
 onMounted(() => {
